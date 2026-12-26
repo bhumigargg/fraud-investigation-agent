@@ -18,7 +18,7 @@ def _clean(df):
     df["src"] = df.from_bank.str.lstrip("0") + "_" + df.from_acct
     df["dst"] = df.to_bank.str.lstrip("0") + "_" + df.to_acct
     for c in ("amount", "amount_received"):
-        df[c] = df[c].astype(float).round(2)
+        df[c] = df[c].astype(float).round(6)  # Bitcoin amounts can be tiny
     return df
 
 

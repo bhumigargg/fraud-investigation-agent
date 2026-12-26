@@ -3,6 +3,7 @@ import sqlite3
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import pandas as pd
 import pytest
 from openai import OpenAI
 
@@ -83,6 +84,21 @@ def test_ibm_pattern_header_is_parsed(tmp_path):
                  "END LAUNDERING ATTEMPT - FAN-OUT\n")
     r = ingest.read_patterns(p).iloc[0]
     assert (r.typology, r.src, r.dst, r.amount) == ("fan_out", "21174_800737690", "12_80011F990", 2848.96)
+
+
+def test_tiny_and_zero_amounts(tmp_path):
+    """Regression: these made a feature infinite and crashed training on IBM's data."""
+    trans, patterns = generate.generate(tmp_path / "raw", accounts=1500, background=20_000, patterns=160)
+    t = pd.read_csv(trans, header=0, names=ingest.NAMES, dtype=str)
+    pay = t.columns.get_loc("amount")
+    clean = (t.label == "0").values.nonzero()[0]
+    t.iloc[clean[::3], pay] = "0.000123"
+    t.iloc[clean[1::3], pay] = "0"
+    t.to_csv(trans, index=False)
+    ingest.ingest(trans, patterns, tmp_path)
+    assert 0 < model.train(tmp_path)["pr_auc"] <= 1
+    with sqlite3.connect(tmp_path / "transactions.db") as c:
+        assert c.execute("SELECT count(*) FROM transactions WHERE amount=0.000123").fetchone()[0] > 0
 
 
 def test_graph_finds_loop(tmp_path):

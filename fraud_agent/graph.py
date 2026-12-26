@@ -40,7 +40,7 @@ class PaymentGraph:
         s, d = f["src"], f["dst"]
 
         def like(e, ref=f):  # similar size; amounts in other currencies cannot be compared
-            return e["currency"] != ref["currency"] or .5 <= e["amount"] / max(ref["amount"], .01) <= 2
+            return e["currency"] != ref["currency"] or .5 <= e["amount"] / max(ref["amount"], 1e-6) <= 2
 
         found = {}
 
@@ -98,7 +98,7 @@ class PaymentGraph:
         def forwards(e):
             limit = (datetime.strptime(e["ts"], FMT) + timedelta(days=2)).strftime(FMT)
             return [x for x in out(e["dst"]) if e["ts"] <= x["ts"] <= limit
-                    and (x["currency"] != e["currency"] or .7 <= x["amount"] / max(e["amount"], .01) <= 1.4)]
+                    and (x["currency"] != e["currency"] or .7 <= x["amount"] / max(e["amount"], 1e-6) <= 1.4)]
         nxt = forwards(f)
         prev = [e for e in inc(s) if like(e) and f["tx_id"] in {x["tx_id"] for x in forwards(e)}]
         hops = bool(nxt) + bool(prev) + any(forwards(e) for e in nxt[:5])
@@ -118,7 +118,7 @@ class PaymentGraph:
             add("repeat_batch", 1, f"{s} pays {d} and other receivers repeatedly", allout)
         if len(allin) >= 10 and f["amount"] < 500:
             amounts = sorted(e["amount"] for e in allin)
-            if amounts[-2] / max(amounts[1], .01) > 4 and amounts[len(amounts) // 2] < 500:
+            if amounts[-2] / max(amounts[1], 1e-6) > 4 and amounts[len(amounts) // 2] < 500:
                 add("small_varied_receipts", 1, f"{d} receives many small payments of varied size", allin)
 
         near = {e["tx_id"]: e for e in out(s) + inc(s) + out(d) + inc(d)}

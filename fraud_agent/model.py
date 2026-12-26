@@ -46,7 +46,9 @@ def features(df):
     x["src_out_count"] = df.groupby("src").cumcount()
     x["dst_in_count"] = df.groupby("dst").cumcount()
     past_sum = df.groupby("src").amount.cumsum() - df.amount
-    x["amount_vs_src_mean"] = df.amount / (past_sum / x.src_out_count.replace(0, np.nan))
+    # Past amounts can be zero or tiny, so keep the ratio finite.
+    past_mean = (past_sum / x.src_out_count.replace(0, np.nan)).clip(lower=1e-6)
+    x["amount_vs_src_mean"] = (df.amount / past_mean).clip(upper=1e6)
     x["mins_since_src_out"] = minutes.groupby(df.src).diff()
 
     # Money in and out of each account on one timeline, to see pass-through behaviour.
